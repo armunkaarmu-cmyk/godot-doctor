@@ -1,9 +1,12 @@
 # Roadmap
 
-## Next milestones
+## Next 90 days
 
 1. Improve path resolution for UID-backed scenes and multiline GDScript calls. Use small regression fixtures to track false positives.
-2. Make CI reports easier to review with rule filters and an option to limit console output.
+2. Refine the Windows desktop interface based on feedback, especially keyboard navigation and large reports.
+3. Estimate texture memory and flag optimization opportunities. Document the difference between estimates and runtime measurements.
+4. Prototype a Godot editor plugin that runs the scanner and navigates to affected files.
+5. Extend the existing JSON output with stable rule metadata and add automated GitHub Actions checks.
 
 ## Good first contributions
 

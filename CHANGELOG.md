@@ -1,3 +1,14 @@
+# Godot Doctor 0.2.0
+
+Windows desktop edition
+
+- Open GodotDoctor.exe from the extracted ZIP. Keep godot-doctor.exe alongside it.
+- Pick a folder or drop project.godot, adjust the texture limit and run the scanner in the background.
+- Switch between Ukrainian and English. Search findings, filter by severity and copy a selected result.
+- Save complete HTML and JSON reports to new files. Exported diagnostics are in English.
+
+The desktop app requires Windows x64 and .NET Framework 4.8. The Rust command-line tool remains available on other platforms from source.
+
 # Godot Doctor 0.1.0
 
 First public release of the offline Godot 4 project scanner.

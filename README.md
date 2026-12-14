@@ -4,11 +4,17 @@ Check a Godot 4 project for broken resource paths, malformed scene references an
 
 ## Windows quick start
 
-Extract the Windows ZIP. Drag the project folder or its `project.godot` onto **Check.cmd**. A searchable offline report opens in your browser. Reports stay in the tool's `reports` directory.
+Extract the [Windows x64 ZIP](https://github.com/armunkaarmu-cmyk/godot-doctor/releases/latest) and open **GodotDoctor.exe**. Keep **godot-doctor.exe** next to it. Choose a project folder or drop its project.godot into the window. Set the texture limit and click **Run scan**. Select a severity card to filter, search by path or message, and export the complete report with HTML or JSON. The language switch toggles Ukrainian and English.
+
+![Desktop diagnostics on a synthetic example](desktop/preview.png)
+
+The Windows desktop app uses WPF on .NET Framework 4.8. It calls the Rust CLI locally and clears its temporary reports on normal exit. Choose a new filename when saving. For a browser report, drop a project folder onto **Check.cmd**.
 
 ## Install from source
 
 Use current stable Rust on Windows, macOS or Linux. Run `cargo install --path . --locked` in this repository. For a local build only, use `cargo build --release --locked` and look in `target/release`.
+
+On Windows x64 run `desktop\build.cmd` from the repository root to build both executables in `target\release`. To run the desktop smoke test, build with `desktop\build.cmd smoke` and run `target\release\Smoke.exe path-to-project target\preview.png`. This checks the CLI bridge, search and filters, then renders the window offscreen with a sample path. Use synthetic inputs for any screenshot you share.
 
 ```sh
 godot-doctor ./game

@@ -1,6 +1,6 @@
 mod scan;
 use std::{env, fs::OpenOptions, io::Write, path::PathBuf, process::ExitCode};
-const HELP:&str="Godot Doctor 0.1.0 | Read-only Godot 4 project checks
+const HELP:&str="Godot Doctor 0.2.0 | Read-only Godot 4 project checks
 Usage: godot-doctor [PROJECT] [--html FILE] [--json FILE] [--max-texture PX] [--strict] [--unused]
 PROJECT defaults to the current folder. Reports must use new filenames.
 --unused lists assets without static references. Default max texture side: 4096. --strict fails on warnings too.
