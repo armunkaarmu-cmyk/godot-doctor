@@ -24,6 +24,10 @@ godot-doctor ./game --unused --html assets.html
 
 The default project is the current directory. Choose new report filenames for each run. The CLI refuses to overwrite existing files. It displays the first 40 findings. Reports contain all findings with relative paths and 1-based line numbers (0 means the whole file).
 
+## Reproduce a missing preload
+
+Run `cargo run --locked -- examples/broken` from this checkout. The example deliberately references a missing scene. Expect `error GD001 main.gd:2` and exit status 1. Inspect the status with `$LASTEXITCODE` in PowerShell or `echo $?` in a POSIX shell.
+
 ## Checks
 
 | Code | What to inspect |

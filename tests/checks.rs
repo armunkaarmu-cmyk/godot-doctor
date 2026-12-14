@@ -33,6 +33,19 @@ impl Drop for Project {
     }
 }
 #[test]
+fn broken_preload_example() {
+    let out = Command::new(env!("CARGO_BIN_EXE_godot-doctor"))
+        .arg("examples/broken")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .contains("error GD001 main.gd:2")
+    );
+}
+#[test]
 fn gdscript() {
     let p = Project::new("gd");
     p.put(
