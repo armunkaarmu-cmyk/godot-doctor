@@ -118,3 +118,28 @@ fn valid_scene() {
     );
     assert_eq!(p.run(&[], 0)["errors"], 0);
 }
+#[test]
+fn texture_limit_is_inclusive() {
+    for strict in [false, true] {
+        let p = Project::new(if strict {
+            "strict-boundary"
+        } else {
+            "boundary"
+        });
+        for width in [128u32, 129] {
+            let mut bytes = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+            bytes.extend(width.to_be_bytes());
+            bytes.extend(64u32.to_be_bytes());
+            bytes.extend([8, 2, 0, 0, 0, 0, 0, 0, 0]);
+            fs::write(p.0.join(format!("{width}.png")), bytes).unwrap();
+        }
+        let mut args = vec!["--max-texture", "128"];
+        if strict {
+            args.push("--strict");
+        }
+        let report = p.run(&args, i32::from(strict));
+        assert_eq!(report["warnings"], 1);
+        assert_eq!(report["issues"][0]["file"], "129.png");
+        assert_eq!(report["issues"][0]["code"], "TEX001");
+    }
+}
