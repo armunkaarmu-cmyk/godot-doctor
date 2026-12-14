@@ -1,17 +1,23 @@
-# Roadmap
+# Godot Doctor roadmap
+
+## Try the current release
+
+[Project site](https://armunkaarmu-cmyk.github.io/godot-doctor/) · [Download 0.3.0](https://github.com/armunkaarmu-cmyk/godot-doctor/releases/tag/v0.3.0)
+
+We are looking for feedback from Godot 4 developers. Run the editor plugin on a small project and try a path you know is valid. If the scanner misidentifies it, [share a minimal example](https://github.com/armunkaarmu-cmyk/godot-doctor/issues/new). Include your Godot version, the rule code and the result you expected. Keep private game files and identifying paths out of public reports.
+
+## Shipped
+
+- A Windows desktop app with four languages and searchable results.
+- An independent Godot editor plugin with navigation from diagnostics.
+- Checks for split GDScript loads in the Rust scanner and review hints for frame callbacks.
+- RGBA8 texture estimates and a list of the largest readable textures in HTML and JSON.
+- A reproducible preload example, visible severity labels and boundary tests for texture limits.
 
 ## Next 90 days
 
-1. Improve path resolution for UID-backed scenes and multiline GDScript calls. Use small regression fixtures to track false positives.
-2. Refine the Windows desktop interface based on feedback, especially keyboard navigation and large reports.
-3. Estimate texture memory and flag optimization opportunities. Document the difference between estimates and runtime measurements.
-4. Prototype a Godot editor plugin that runs the scanner and navigates to affected files.
-5. Extend the existing JSON output with stable rule metadata and add automated GitHub Actions checks.
+1. Compare UID and multiline path handling across the Rust scanner and GDScript plugin.
+2. Validate texture estimates against profiler observations on a reproducible demo scene.
+3. Improve keyboard navigation, plugin localization and filtering on larger projects.
+4. Extend JSON rule metadata and cross-platform test coverage.
 
-## Good first contributions
-
-- **Document exit codes with a runnable example.** Add a tiny project with one broken preload. Show how to reproduce GD001 and verify exit code 1 in a test.
-- **Display severity as text in the HTML report.** Make error, warning and hint labels visible without relying on color or hover. Check narrow screens.
-- **Test the texture-size boundary.** Cover an image exactly at the threshold and one pixel above it. Verify both normal and strict mode.
-
-Please share minimal reproductions with your Godot version and expected result. Keep proprietary projects and private asset paths out of public issues.
