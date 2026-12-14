@@ -1,0 +1,120 @@
+use serde_json::Value;
+use std::{fs, path::PathBuf, process::Command};
+struct Project(PathBuf);
+impl Project {
+    fn new(name: &str) -> Self {
+        let dir =
+            std::env::temp_dir().join(format!("godot-doctor-{}-{}", std::process::id(), name));
+        fs::create_dir(&dir).unwrap();
+        let p = Self(dir);
+        p.put("project.godot", "config_version=5");
+        p
+    }
+    fn put(&self, path: &str, body: &str) {
+        fs::write(self.0.join(path), body).unwrap()
+    }
+    fn run(&self, args: &[&str], code: i32) -> Value {
+        let out = Command::new(env!("CARGO_BIN_EXE_godot-doctor"))
+            .current_dir(&self.0)
+            .args(args)
+            .args(["--json", "result.json"])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(code), "{out:?}");
+        if code == 2 {
+            return Value::Null;
+        }
+        serde_json::from_slice(&fs::read(self.0.join("result.json")).unwrap()).unwrap()
+    }
+}
+impl Drop for Project {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap()
+    }
+}
+#[test]
+fn gdscript() {
+    let p = Project::new("gd");
+    p.put(
+        "main.gd",
+        r#"# preload("res://ignored.tres")
+var x = preload("res://missing.tres")
+var y = load("res://items/" + id)
+var z = load('missing.png')"#,
+    );
+    let r = p.run(&[], 1);
+    assert_eq!(r["errors"], 1);
+    assert_eq!(r["warnings"], 1);
+    assert_eq!(r["issues"][0]["line"], 2);
+}
+#[test]
+fn scene() {
+    let p = Project::new("scene");
+    p.put(
+        "main.tscn",
+        r#"[gd_scene format=3]
+[ext_resource path="res://absent.gd" id="1"]
+[node name="Main" type="Node"]
+script = ExtResource("2")
+[node name="A" parent="."]
+[node name="A" parent="."]"#,
+    );
+    let r = p.run(&[], 1);
+    assert_eq!(r["errors"], 3);
+}
+#[test]
+fn ignores_and_uids() {
+    let p = Project::new("uid");
+    fs::create_dir(p.0.join("other")).unwrap();
+    p.put("other/.gdignore", "");
+    p.put("other/bad.tscn", "");
+    p.put("music.ogg", "");
+    p.put("music.ogg.import", "[remap]\nuid=\"uid://abc\"");
+    p.put("unused.svg", "");
+    p.put("main.gd", "var x = load(\"uid://abc\")");
+    let r = p.run(&["--unused"], 0);
+    assert_eq!(r["info"], 1);
+    assert_eq!(r["issues"][0]["file"], "unused.svg");
+}
+#[test]
+fn texture() {
+    let p = Project::new("size");
+    fs::write(
+        p.0.join("big.png"),
+        b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\x20\0\0\0\x01\0\x08\x02\0\0\0\0\0\0\0",
+    )
+    .unwrap();
+    let r = p.run(&["--strict"], 1);
+    assert_eq!(r["issues"][0]["code"], "TEX001");
+}
+#[test]
+fn protect_output() {
+    let p = Project::new("protect");
+    p.run(&["--html", "project.godot"], 2);
+    assert_eq!(
+        fs::read_to_string(p.0.join("project.godot")).unwrap(),
+        "config_version=5"
+    );
+}
+#[test]
+fn escape_html() {
+    let p = Project::new("html");
+    p.put("main.gd", r#"var a=preload("res://</script>fake.tres")"#);
+    p.run(&["--html", "report.html"], 1);
+    let html = fs::read_to_string(p.0.join("report.html")).unwrap();
+    assert!(!html.contains("</script>fake"));
+    assert!(html.contains("\\u003c/script>fake"));
+}
+#[test]
+fn valid_scene() {
+    let p = Project::new("good");
+    p.put(
+        "project.godot",
+        "[application]\nrun/main_scene=\"res://main.tscn\"",
+    );
+    p.put(
+        "main.tscn",
+        "[gd_scene format=3]\n[node name=\"Root\" type=\"Node\"]",
+    );
+    assert_eq!(p.run(&[], 0)["errors"], 0);
+}

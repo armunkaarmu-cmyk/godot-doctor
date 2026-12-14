@@ -1,0 +1,11 @@
+[package]
+name = "godot-doctor"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Offline static checks for Godot 4 projects"
+
+[dependencies]
+imagesize = "0.15.0"
+regex = "1.13.2"
+serde_json = "1.0.157"

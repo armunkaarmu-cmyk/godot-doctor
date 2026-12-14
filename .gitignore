@@ -1,0 +1,5 @@
+/target/
+/reports/
+/*.exe
+/*.zip
+*.html.report

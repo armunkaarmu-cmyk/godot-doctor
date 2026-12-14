@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Godot Doctor · Project report</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1120px;padding:5vw 4vw;background:#101924;color:#eef5fb;font:16px system-ui}header,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{font-weight:700}svg{width:36px}small{color:#98aec5;font:13px monospace;margin-left:auto}h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.05em;margin:48px 0 25px}button,input{font:inherit;border:1px solid #36485b;background:#182535;color:inherit;border-radius:10px;padding:12px 16px}button{cursor:pointer}button[aria-pressed=true]{border-color:#63e0bf;background:#223c40}input{flex:1;min-width:180px}main{margin-top:24px}article{padding:18px 0;border-top:1px solid #304050;display:grid;grid-template-columns:105px 1fr;gap:6px}strong{font: bold 14px monospace;color:#93c5fd}.error{color:#ff9292}.warning{color:#ffd17e}code{overflow-wrap:anywhere}p{grid-column:2;margin:0;color:#b1c3d6;overflow-wrap:anywhere}footer{margin-top:22px;color:#9cafc4;font-size:14px}#more{width:100%}
+</style>
+<header><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#63e0bf"/><path d="M4 18H11L15 9L21 27L25 18H32" fill="none" stroke="#101924" stroke-width="3"/></svg>Godot Doctor<small id="total"></small></header>
+<h1>Project diagnostics</h1><nav><input type="search" aria-label="Search findings" placeholder="Search paths or messages"></nav>
+<main></main><button id="more">Show more</button><footer>Static analysis only. Dynamically loaded assets may appear unreferenced.</footer>
+<script>
+const data=__DATA__;
+const el=s=>document.querySelector(s),nav=el('nav'),input=el('input'),main=el('main'),more=el('#more');
+el('#total').textContent=data.files.toLocaleString()+' files indexed';
+let level='all',limit=100;
+for(const [key,label,count] of [['all','All',data.issues.length],['error','Errors',data.errors],['warning','Warnings',data.warnings],['info','Hints',data.info]]){
+ const b=document.createElement('button');b.textContent=label+' · '+count;b.dataset.key=key;b.onclick=()=>{level=key;limit=100;render()};nav.insertBefore(b,input)
+}
+function render(){
+ for(const b of nav.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.key===level);
+ const q=input.value.toLowerCase(),list=data.issues.filter(i=>(level==='all'||level===i.severity)&&[i.file,i.message,i.code].some(x=>x.toLowerCase().includes(q)));
+ main.replaceChildren();
+ if(!list.length)main.textContent=data.issues.length?'No matching findings.':'No findings in the selected checks.';
+ for(const i of list.slice(0,limit)){
+ const row=document.createElement('article'),tag=document.createElement('strong'),path=document.createElement('code'),msg=document.createElement('p');
+ tag.className=i.severity;tag.textContent=i.code;tag.title=i.severity;path.textContent=i.file+(i.line?':'+i.line:'');msg.textContent=i.message;row.append(tag,path,msg);main.append(row)
+ }
+ more.hidden=list.length<=limit;more.textContent='Show more · '+Math.max(0,list.length-limit)+' remaining'
+}
+input.oninput=()=>{limit=100;render()};more.onclick=()=>{limit+=100;render()};render()
+</script></html>

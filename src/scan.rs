@@ -1,0 +1,297 @@
+use regex::Regex;
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeSet, HashMap, HashSet},
+    fs, io,
+    path::Path,
+};
+
+fn walk(root: &Path, dir: &Path, files: &mut BTreeSet<String>) -> io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            if !name.starts_with('.')
+                && !matches!(name.as_ref(), "target" | "node_modules")
+                && !path.join(".gdignore").exists()
+                && !path.join("project.godot").exists()
+            {
+                walk(root, &path, files)?;
+            }
+        } else if kind.is_file() {
+            files.insert(
+                path.strip_prefix(root)
+                    .unwrap()
+                    .to_str()
+                    .ok_or_else(|| io::Error::other("Non-UTF8 path"))?
+                    .replace('\\', "/"),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn attr<'a>(line: &'a str, key: &str) -> Option<&'a str> {
+    line.split_once(&format!(" {key}=\""))?
+        .1
+        .split_once('"')
+        .map(|v| v.0)
+}
+
+pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
+    let mut files = BTreeSet::new();
+    walk(root, root, &mut files)?;
+    if !files.contains("project.godot") {
+        return Err(io::Error::other("Select a folder containing project.godot"));
+    }
+    let mut issues = vec![];
+    let mut used = HashSet::new();
+    let mut assets = vec![];
+    let mut uid_map = HashMap::new();
+    let mut uids = HashSet::new();
+    let mut add = |level: &str, code: &str, path: &str, line: usize, message: String| {
+        issues.push(json!({"severity":level,"code":code,"file":path,"line":line,"message":message}))
+    };
+    let literal = Regex::new(r#""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[#;].*"#).unwrap();
+    let load = Regex::new(r#"(?:\b(?:preload|load)\s*\(\s*|^\s*extends\s+)$"#).unwrap();
+    let ext_ref = Regex::new(r#"\b(ExtResource|SubResource)\(\s*"([^"]+)"\s*\)"#).unwrap();
+    for file in &files {
+        let p = root.join(file);
+        let ext = file
+            .rsplit_once('.')
+            .map_or("", |v| v.1)
+            .to_ascii_lowercase();
+        if ext == "uid" || ext == "import" {
+            let text = fs::read_to_string(&p)?;
+            let id = if ext == "uid" {
+                Some(text.trim())
+            } else {
+                text.lines()
+                    .find_map(|l| l.strip_prefix("uid=\"").and_then(|s| s.strip_suffix('"')))
+            };
+            if let Some(id) = id {
+                uid_map.insert(id.to_string(), file.rsplit_once('.').unwrap().0.to_string());
+            }
+            continue;
+        }
+        if matches!(
+            ext.as_str(),
+            "png" | "jpg" | "jpeg" | "webp" | "bmp" | "tga" | "exr" | "dds"
+        ) {
+            match imagesize::size(&p) {
+                Ok(s) if s.width.max(s.height) > max => add(
+                    "warning",
+                    "TEX001",
+                    file,
+                    0,
+                    format!("{} × {} px exceeds {max} px", s.width, s.height),
+                ),
+                Err(_) => add(
+                    "warning",
+                    "TEX002",
+                    file,
+                    0,
+                    "Cannot read image dimensions".into(),
+                ),
+                _ => (),
+            }
+            assets.push(file);
+        } else if matches!(
+            ext.as_str(),
+            "wav" | "ogg" | "mp3" | "svg" | "glb" | "gltf" | "obj" | "ttf" | "otf"
+        ) {
+            assets.push(file);
+        }
+        if !matches!(
+            ext.as_str(),
+            "godot" | "gd" | "tscn" | "tres" | "gdshader" | "gdshaderinc" | "gdextension" | "cfg"
+        ) {
+            continue;
+        }
+        let text = fs::read_to_string(&p).map_err(|e| io::Error::other(format!("{file}: {e}")))?;
+        let mut nodes = HashSet::new();
+        let mut resources = HashSet::new();
+        let mut roots = 0;
+        let scene = ext == "tscn";
+        let gd = ext == "gd";
+        let mut block = None;
+        for (index, raw) in text.lines().enumerate() {
+            let n = index + 1;
+            let line = raw.trim().trim_start_matches('\u{feff}');
+            if gd {
+                if let Some(delim) = block {
+                    if line.contains(delim) {
+                        block = None;
+                    }
+                    continue;
+                }
+                if !line.starts_with('#')
+                    && let Some(d) = ["\"\"\"", "'''"]
+                        .into_iter()
+                        .find(|d| line.matches(d).count() % 2 == 1)
+                {
+                    block = Some(d);
+                    continue;
+                }
+            }
+            if scene && line.starts_with("[node ") {
+                if let Some(name) = attr(line, "name") {
+                    let path = match attr(line, "parent") {
+                        None => {
+                            roots += 1;
+                            ".".to_string()
+                        }
+                        Some(".") => name.to_string(),
+                        Some(parent) => format!("{parent}/{name}"),
+                    };
+                    if !nodes.insert(path.clone()) {
+                        add(
+                            "error",
+                            "SCN001",
+                            file,
+                            n,
+                            format!("Duplicate node path {path}"),
+                        );
+                    }
+                } else {
+                    add("error", "SCN002", file, n, "Node has no name".into());
+                }
+            }
+            if matches!(ext.as_str(), "tscn" | "tres") {
+                if let Some(uid) = attr(line, "uid").filter(|_| line.starts_with("[ext_resource "))
+                {
+                    uids.insert(uid.to_string());
+                }
+                for (prefix, kind) in [
+                    ("[ext_resource ", "ExtResource"),
+                    ("[sub_resource ", "SubResource"),
+                ] {
+                    if line.starts_with(prefix)
+                        && let Some(id) = attr(line, "id")
+                        && !resources.insert((kind, id))
+                    {
+                        add(
+                            "error",
+                            "SCN003",
+                            file,
+                            n,
+                            format!("Duplicate {kind} ID {id}"),
+                        );
+                    }
+                }
+                if !line.starts_with(';') && !line.starts_with('#') {
+                    for cap in ext_ref.captures_iter(line) {
+                        if !resources.contains(&(&cap[1], &cap[2])) {
+                            add(
+                                "error",
+                                "SCN004",
+                                file,
+                                n,
+                                format!("Undeclared {} ID {}", &cap[1], &cap[2]),
+                            );
+                        }
+                    }
+                }
+            }
+            for m in literal.find_iter(line) {
+                let s = m.as_str();
+                if s.starts_with(['#', ';']) {
+                    break;
+                }
+                let value = s[1..s.len() - 1].trim_start_matches('*');
+                if value.starts_with("uid://") {
+                    uids.insert(value.to_string());
+                    continue;
+                }
+                let before = &line[..m.start()];
+                let rest = line[m.end()..].trim_start();
+                if rest.starts_with(['+', '%', '.']) || value.contains(['%', '{', '*']) {
+                    continue;
+                }
+                let direct = gd && load.is_match(before);
+                let path = if let Some(v) = value.strip_prefix("res://") {
+                    v.to_string()
+                } else if direct
+                    && !value.contains("://")
+                    && !value.starts_with('/')
+                    && value.contains('.')
+                {
+                    format!(
+                        "{}{}",
+                        file.rsplit_once('/').map_or("", |v| &file[..=v.0.len()]),
+                        value
+                    )
+                } else {
+                    continue;
+                };
+                let mut parts = vec![];
+                for part in path.split('/') {
+                    match part {
+                        "" | "." => (),
+                        ".." => {
+                            parts.pop();
+                        }
+                        _ => parts.push(part),
+                    }
+                }
+                let target = parts.join("/");
+                if files.contains(&target) {
+                    used.insert(target);
+                    continue;
+                }
+                if target.is_empty() || target.starts_with(".godot/") {
+                    continue;
+                }
+                let main = file == "project.godot"
+                    && (before.starts_with("run/main_scene=")
+                        || s.contains("*res://")
+                        || before.starts_with("config/icon="));
+                let resource = line.starts_with("[ext_resource ") && before.ends_with("path=");
+                if direct || main || resource {
+                    let code = if gd { "GD001" } else { "RES001" };
+                    let level = if before.trim_end().ends_with("load(")
+                        && !before.trim_end().ends_with("preload(")
+                        || resource && attr(line, "uid").is_some()
+                    {
+                        "warning"
+                    } else {
+                        "error"
+                    };
+                    add(
+                        level,
+                        code,
+                        file,
+                        n,
+                        format!("Unresolved path res://{target}"),
+                    );
+                }
+            }
+        }
+        if scene && roots == 0 {
+            add("error", "SCN005", file, 1, "Missing scene root".into());
+        }
+    }
+    for uid in uids {
+        if let Some(path) = uid_map.remove(&uid) {
+            used.insert(path);
+        }
+    }
+    for file in assets {
+        if unused && !used.contains(file) {
+            add(
+                "info",
+                "USE001",
+                file,
+                0,
+                "No static reference found. Check dynamic loads before removal.".into(),
+            );
+        }
+    }
+    let count = |level: &str| issues.iter().filter(|i| i["severity"] == level).count();
+    Ok(
+        json!({"files":files.len(),"errors":count("error"),"warnings":count("warning"),"info":count("info"),"issues":issues}),
+    )
+}

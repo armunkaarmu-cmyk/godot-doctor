@@ -1,0 +1,5 @@
+* text=auto
+*.rs text eol=lf
+*.html text eol=lf
+*.cmd text eol=crlf
+*.yml text eol=lf
