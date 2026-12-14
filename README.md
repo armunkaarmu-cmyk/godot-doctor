@@ -1,6 +1,12 @@
 # Godot Doctor
 
+[Project site](https://armunkaarmu-cmyk.github.io/godot-doctor/) · [Downloads](https://github.com/armunkaarmu-cmyk/godot-doctor/releases/latest) · [Report a finding](https://github.com/armunkaarmu-cmyk/godot-doctor/issues/new)
+
 Check a Godot 4 project for broken resource paths, malformed scene references and oversized textures before export. Runs locally without launching Godot or executing game scripts.
+
+## Godot editor plugin
+
+Extract the plugin ZIP at your project root. Enable **Godot Doctor** in Project Settings → Plugins, open its bottom panel and click **Scan project**. Double-click a finding to navigate. The standalone GDScript plugin checks literal paths and frame-loop loads in saved files. Tested in Godot 4.7.2. [Plugin guide](addons/godot_doctor/README.md).
 
 ## Windows quick start
 
@@ -36,7 +42,10 @@ Run `cargo run --locked -- examples/broken` from this checkout. The example deli
 | GD001 | Literal load, preload or extends path. Runtime loads can be optional. |
 | SCN001–005 | Duplicate node paths, unnamed nodes, duplicate or undeclared resource IDs, missing scene roots. |
 | TEX001 / TEX002 | A side exceeds 4096 px by default, or the image header cannot be read. |
+| PERF001 | Review literal load calls in _process or _physics_process. A guarded load may already be cached. |
 | USE001 | Optional inventory of assets without a recognized static reference. Verify dynamic use manually. |
+
+The Rust scanner also recognizes a load or preload call with the opening parenthesis at the end of one line and a literal on the next. The JSON and HTML reports rank the ten largest readable texture sources. Estimated RGBA8 bytes equal width × height × 4, without mipmaps, compression or residency information. This is a comparison of potential base sizes. Actual GPU usage and frame time require profiling.
 
 Checks are line-based. Binary scenes, complex expressions, generated paths, some escaped strings, UID-only links and native code can cause missed references or false positives. No syntax compilation or performance profiling is performed. Hidden directories, nested projects, symlinks, target, node_modules and folders with .gdignore are skipped. Never delete a file based solely on USE001.
 

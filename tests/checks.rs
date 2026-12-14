@@ -152,7 +152,33 @@ fn texture_limit_is_inclusive() {
         }
         let report = p.run(&args, i32::from(strict));
         assert_eq!(report["warnings"], 1);
+        assert_eq!(report["rgba8_bytes"], (128 + 129) * 64 * 4);
+        assert_eq!(report["largest_textures"][0]["file"], "129.png");
         assert_eq!(report["issues"][0]["file"], "129.png");
         assert_eq!(report["issues"][0]["code"], "TEX001");
     }
+}
+#[test]
+fn multiline_frame_load() {
+    let p = Project::new("frame");
+    p.put("ok.tres", "[gd_resource format=3]");
+    p.put(
+        "actor.gd",
+        r#"extends Node
+func _physics_process(delta):
+    var a = load(
+        "res://ok.tres"
+    )
+    var b = preload(
+        "res://missing.tres"
+    )
+func _ready():
+    load("res://ok.tres")
+"#,
+    );
+    let r = p.run(&[], 1);
+    assert_eq!(r["info"], 1);
+    assert_eq!(r["errors"], 1);
+    assert_eq!(r["issues"][0]["code"], "PERF001");
+    assert_eq!(r["issues"][1]["line"], 7);
 }

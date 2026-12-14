@@ -1,3 +1,11 @@
+# Godot Doctor 0.3.0
+
+- Install the independent GDScript plugin by extracting Godot-Doctor-Plugin-0.3.0.zip at the project root. Enable Godot Doctor in Project Settings → Plugins. The bottom panel checks static paths and frame-loop loads.
+- The Rust scanner now recognizes split load calls, highlights possible frame-loop work and estimates base texture sizes. Inspect the largest sources in HTML or JSON.
+- HTML reports show severity text and adapt to narrow screens.
+- Windows users can extract the Windows x64 ZIP and launch GodotDoctor.exe with the companion CLI in the same directory.
+- Tested with Godot 4.7.2 and the Windows desktop smoke fixture. Static hints should be reviewed in context.
+
 # Godot Doctor 0.2.1
 
 Choose Ukrainian, English, Spanish or German from the bottom-left menu in GodotDoctor.exe. Change languages without rescanning. The desktop app remembers your selection locally. Exported reports and the CLI remain in English.

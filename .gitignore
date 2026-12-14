@@ -3,3 +3,7 @@
 /*.exe
 /*.zip
 *.html.report
+.godot/
+*.tmp
+*.import
+*.uid

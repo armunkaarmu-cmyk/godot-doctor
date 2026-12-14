@@ -15,6 +15,7 @@ using System.Globalization;
 using System.Reflection;
 
 public class Report {
+    public ulong rgba8_bytes;
     public int files, errors, warnings, info;
     public Finding[] issues;
 }
@@ -78,6 +79,7 @@ public class Doctor {
     public static string Describe(string code,string message) {
         if(locale==1) return message;
         switch(code) {
+            case "PERF001":return T("Перевірте, чи можна кешувати завантаження в циклі кадру",message,"Considera almacenar el recurso en caché fuera del bucle de fotogramas.","Ressource außerhalb der Frame-Schleife zwischenspeichern.");
             case "USE001":return T("Статичних посилань не виявлено. Перед видаленням перевірте динамічне завантаження.",message,"No hay referencias estáticas. Comprueba la carga dinámica antes de borrar el archivo.","Keine statischen Verweise gefunden. Vor dem Löschen dynamische Ladevorgänge prüfen.");
             case "TEX001":return message.Replace(" exceeds ",T(" перевищує "," exceeds "," supera el límite de "," überschreitet den Grenzwert von "));
             case "TEX002":return T("Не вдалося прочитати розміри зображення",message,"No se pueden leer las dimensiones de la imagen","Bildabmessungen konnten nicht gelesen werden");
@@ -245,7 +247,7 @@ public class Doctor {
             T("Вкажіть папку з project.godot та запустіть перевірку.","Select the folder containing project.godot and run a scan.","Elige la carpeta que contiene project.godot e inicia el análisis.","Ordner mit project.godot auswählen und Prüfung starten."):
             clean?T("За вибраними перевірками зауважень немає.","The selected checks passed.","Las comprobaciones seleccionadas no detectaron problemas.","Bei den ausgewählten Prüfungen wurden keine Probleme gefunden."):T("Змініть фільтр або пошуковий запит.","Try another filter or search term.","Cambia el filtro o la búsqueda.","Filter oder Suchbegriff ändern."));
         Label("Status",data==null?T("Локальна перевірка  ·  Лише читання","Local scan  ·  Read only","Análisis local  ·  Solo lectura","Lokale Prüfung  ·  Nur Lesezugriff"):
-            Path.GetFileName(project)+"   /   "+data.files.ToString("N0")+T(" файлів   /   показано "," files   /   showing "," archivos   /   visibles: "," Dateien   /   angezeigt: ")+rows.Length);
+            Path.GetFileName(project)+"   /   "+data.files.ToString("N0")+T(" файлів   /   показано "," files   /   showing "," archivos   /   visibles: "," Dateien   /   angezeigt: ")+rows.Length+"    ·    RGBA8 ≈ "+(data.rgba8_bytes/1048576.0).ToString("N1")+" MiB");
     }
     static string Normalize(string path) {
         path=path.Trim().Trim('"');

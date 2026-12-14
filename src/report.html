@@ -3,14 +3,17 @@
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1120px;padding:5vw 4vw;background:#101924;color:#eef5fb;font:16px system-ui}header,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{font-weight:700}svg{width:36px}small{color:#98aec5;font:13px monospace;margin-left:auto}h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.05em;margin:48px 0 25px}button,input{font:inherit;border:1px solid #36485b;background:#182535;color:inherit;border-radius:10px;padding:12px 16px}button{cursor:pointer}button[aria-pressed=true]{border-color:#63e0bf;background:#223c40}input{flex:1;min-width:180px}main{margin-top:24px}article{padding:18px 0;border-top:1px solid #304050;display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px}strong{font: bold 14px monospace;color:#93c5fd}.error{color:#ff9292}.warning{color:#ffd17e}code{overflow-wrap:anywhere}p{grid-column:2;margin:0;color:#b1c3d6;overflow-wrap:anywhere}footer{margin-top:22px;color:#9cafc4;font-size:14px}#more{width:100%}
 @media(max-width:580px){article{grid-template-columns:minmax(0,1fr)}p{grid-column:1}input{min-width:0;width:100%;flex-basis:100%}}
-</style>
+details{margin-top:24px;overflow-wrap:anywhere}summary{cursor:pointer;color:#63e0bf}details p{margin:12px 0}</style>
 <header><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#63e0bf"/><path d="M4 18H11L15 9L21 27L25 18H32" fill="none" stroke="#101924" stroke-width="3"/></svg>Godot Doctor<small id="total"></small></header>
 <h1>Project diagnostics</h1><nav><input type="search" aria-label="Search findings" placeholder="Search paths or messages"></nav>
-<main></main><button id="more">Show more</button><footer>Static analysis only. Dynamically loaded assets may appear unreferenced.</footer>
+<details><summary id="memory"></summary><p>Estimated base-level RGBA8 size across readable textures. Compression, mipmaps and runtime residency are excluded. Review the largest sources first.</p><ol id="largest"></ol></details><main></main><button id="more">Show more</button><footer>Static analysis only. Dynamically loaded assets may appear unreferenced.</footer>
 <script>
 const data=__DATA__;
 const el=s=>document.querySelector(s),nav=el('nav'),input=el('input'),main=el('main'),more=el('#more');
 el('#total').textContent=data.files.toLocaleString()+' files indexed';
+const mib=n=>(n/1048576).toFixed(2)+' MiB';
+el('#memory').textContent=data.texture_count+' textures · '+mib(data.rgba8_bytes)+' estimated RGBA8';
+for(const x of data.largest_textures){const li=document.createElement('li');li.textContent=mib(x.rgba8_bytes)+' · '+x.file;el('#largest').append(li)}
 let level='all',limit=100;
 for(const [key,label,count] of [['all','All',data.issues.length],['error','Errors',data.errors],['warning','Warnings',data.warnings],['info','Hints',data.info]]){
  const b=document.createElement('button');b.textContent=label+' · '+count;b.dataset.key=key;b.onclick=()=>{level=key;limit=100;render()};nav.insertBefore(b,input)

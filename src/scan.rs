@@ -49,6 +49,10 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
     }
     let mut issues = vec![];
     let mut used = HashSet::new();
+    let mut rgba_bytes = 0u64;
+    let mut textures = Vec::new();
+    let frame_fn = Regex::new(r"^func\s+_(?:physics_)?process\s*\(").unwrap();
+    let runtime = Regex::new(r"\bload\s*\(\s*$").unwrap();
     let mut assets = vec![];
     let mut uid_map = HashMap::new();
     let mut uids = HashSet::new();
@@ -82,13 +86,22 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
             "png" | "jpg" | "jpeg" | "webp" | "bmp" | "tga" | "exr" | "dds"
         ) {
             match imagesize::size(&p) {
-                Ok(s) if s.width.max(s.height) > max => add(
-                    "warning",
-                    "TEX001",
-                    file,
-                    0,
-                    format!("{} × {} px exceeds {max} px", s.width, s.height),
-                ),
+                Ok(s) => {
+                    let bytes = (s.width as u64)
+                        .saturating_mul(s.height as u64)
+                        .saturating_mul(4);
+                    rgba_bytes = rgba_bytes.saturating_add(bytes);
+                    textures.push((bytes, file));
+                    if s.width.max(s.height) > max {
+                        add(
+                            "warning",
+                            "TEX001",
+                            file,
+                            0,
+                            format!("{} × {} px exceeds {max} px", s.width, s.height),
+                        );
+                    }
+                }
                 Err(_) => add(
                     "warning",
                     "TEX002",
@@ -96,7 +109,6 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
                     0,
                     "Cannot read image dimensions".into(),
                 ),
-                _ => (),
             }
             assets.push(file);
         } else if matches!(
@@ -117,6 +129,8 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
         let mut roots = 0;
         let scene = ext == "tscn";
         let gd = ext == "gd";
+        let mut hot = false;
+        let mut continued = None;
         let mut block = None;
         for (index, raw) in text.lines().enumerate() {
             let n = index + 1;
@@ -196,6 +210,16 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
                     }
                 }
             }
+            if gd && (line.is_empty() || line.starts_with('#')) {
+                continue;
+            }
+            if gd && !raw.starts_with(char::is_whitespace) {
+                hot = frame_fn.is_match(line);
+            }
+            let previous = continued.take();
+            if gd && load.is_match(line) && line.ends_with('(') {
+                continued = Some(line);
+            }
             for m in literal.find_iter(line) {
                 let s = m.as_str();
                 if s.starts_with(['#', ';']) {
@@ -206,12 +230,25 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
                     uids.insert(value.to_string());
                     continue;
                 }
-                let before = &line[..m.start()];
+                let before = if m.start() == 0 {
+                    previous.unwrap_or("")
+                } else {
+                    &line[..m.start()]
+                };
                 let rest = line[m.end()..].trim_start();
                 if rest.starts_with(['+', '%', '.']) || value.contains(['%', '{', '*']) {
                     continue;
                 }
                 let direct = gd && load.is_match(before);
+                if direct && hot && runtime.is_match(before) {
+                    add(
+                        "info",
+                        "PERF001",
+                        file,
+                        n,
+                        "Consider caching this frame-loop load".into(),
+                    );
+                }
                 let path = if let Some(v) = value.strip_prefix("res://") {
                     v.to_string()
                 } else if direct
@@ -290,8 +327,14 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
             );
         }
     }
+    textures.sort_unstable_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(b.1)));
+    let largest: Vec<_> = textures
+        .iter()
+        .take(10)
+        .map(|(bytes, file)| json!({"file":file,"rgba8_bytes":bytes}))
+        .collect();
     let count = |level: &str| issues.iter().filter(|i| i["severity"] == level).count();
     Ok(
-        json!({"files":files.len(),"errors":count("error"),"warnings":count("warning"),"info":count("info"),"issues":issues}),
+        json!({"texture_count":textures.len(),"rgba8_bytes":rgba_bytes,"largest_textures":largest,"files":files.len(),"errors":count("error"),"warnings":count("warning"),"info":count("info"),"issues":issues}),
     )
 }

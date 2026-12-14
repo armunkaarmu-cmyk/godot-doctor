@@ -1,6 +1,6 @@
 [package]
 name = "godot-doctor"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 description = "Offline static checks for Godot 4 projects"

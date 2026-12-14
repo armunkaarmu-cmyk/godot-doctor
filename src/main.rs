@@ -1,6 +1,6 @@
 mod scan;
 use std::{env, fs::OpenOptions, io::Write, path::PathBuf, process::ExitCode};
-const HELP:&str="Godot Doctor 0.2.1 | Read-only Godot 4 project checks
+const HELP:&str="Godot Doctor 0.3.0 | Read-only Godot 4 project checks
 Usage: godot-doctor [PROJECT] [--html FILE] [--json FILE] [--max-texture PX] [--strict] [--unused]
 PROJECT defaults to the current folder. Reports must use new filenames.
 --unused lists assets without static references. Default max texture side: 4096. --strict fails on warnings too.
@@ -48,6 +48,11 @@ fn run() -> Result<u8, Box<dyn std::error::Error>> {
     println!(
         "Godot Doctor | {} files | {} errors | {} warnings | {} hints",
         r["files"], r["errors"], r["warnings"], r["info"]
+    );
+    println!(
+        "{} textures | {:.2} MiB estimated base RGBA8",
+        r["texture_count"],
+        r["rgba8_bytes"].as_u64().unwrap() as f64 / 1048576.0
     );
     let list = r["issues"].as_array().unwrap();
     for item in list.iter().take(40) {
