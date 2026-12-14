@@ -25,27 +25,73 @@ public class Finding {
     public string code { get; set; }
     public int line { get; set; }
     public string Location { get { return file + (line == 0 ? "" : ":" + line); } }
-    public string Level { get { return (Doctor.Uk ? new[]{"","Помилка","Попередження","Підказка"} : new[]{"","Error","Warning","Hint"})[Array.IndexOf(Doctor.Keys,severity)]; } }
+    public string Level { get { return Doctor.Level(Array.IndexOf(Doctor.Keys,severity)+4); } }
     public string Color { get { return Doctor.Colors[Array.IndexOf(Doctor.Keys,severity)]; } }
-    public string Description {
-        get {
-            if (!Doctor.Uk) return message;
-            if (code == "USE001") return "Статичних посилань не виявлено. Перед видаленням перевірте динамічне завантаження.";
-            return message.Replace("Unresolved path", "Не знайдено шлях").Replace("Duplicate node path","Повторний шлях вузла")
-              .Replace("Missing scene root","Відсутній кореневий вузол сцени").Replace("Node has no name","Вузол без назви")
-              .Replace("Cannot read image dimensions","Не вдалося прочитати розміри зображення").Replace("exceeds","перевищує")
-              .Replace("Undeclared","Не оголошено").Replace("Duplicate","Повторний");
-        }
-    }
+    public string Description { get { return Doctor.Describe(code,message); } }
 }
 
 public class Doctor {
-    public static bool Uk = RegionInfo.CurrentRegion.TwoLetterISORegionName == "UA" || CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "uk";
+    static readonly string[] Codes={"uk","en","es","de"};
+    static readonly string[] Languages={"Українська","English","Español","Deutsch"};
+    static readonly string Preference=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GodotDoctor","language.txt");
+    static int locale=LoadLanguage();
+    static int LoadLanguage() {
+        try {
+            if(File.Exists(Preference)) {
+                int saved=Array.IndexOf(Codes,File.ReadAllText(Preference).Trim());
+                if(saved>=0) return saved;
+            }
+        } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        if(RegionInfo.CurrentRegion.TwoLetterISORegionName=="UA") return 0;
+        int index=Array.IndexOf(Codes,CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+        return index<0?1:index;
+    }
+    void ChooseLanguage() {
+        var menu=new ContextMenu{PlacementTarget=Btn("Lang"),Placement=System.Windows.Controls.Primitives.PlacementMode.Top,MinWidth=190};
+        for(int i=0;i<Languages.Length;i++){
+            int selected=i;
+            var option=new MenuItem{Header=Languages[i],IsChecked=locale==i,Padding=new Thickness(8,6,8,6)};
+            option.Click+=delegate {
+                locale=selected;
+                Translate();
+                try {
+                    Directory.CreateDirectory(Path.GetDirectoryName(Preference));
+                    File.WriteAllText(Preference,Codes[locale]);
+                } catch(IOException ex){MessageBox.Show(win,ex.Message);} catch(UnauthorizedAccessException ex){MessageBox.Show(win,ex.Message);}
+            };
+            menu.Items.Add(option);
+        }
+        menu.IsOpen=true;
+    }
     public static string[] Keys = {"all","error","warning","info"};
     public static string[] Colors = {"#5BF1CA","#FF899D","#FFCB75","#9DBBFF"};
-    static string T(string ua,string en) { return Uk ? ua : en; }
-    public static string Level(int n) {
-        return (Uk ? new[]{"Усі","Помилки","Попередження","Підказки"} : new[]{"All","Errors","Warnings","Hints"})[n];
+    static string T(string ua,string en,string es,string de) {
+        switch(locale){case 0:return ua; case 2:return es; case 3:return de; default:return en;}
+    }
+    static readonly string[][] Labels={
+        new[]{"Усі","Помилки","Попередження","Підказки","","Помилка","Попередження","Підказка"},
+        new[]{"All","Errors","Warnings","Hints","","Error","Warning","Hint"},
+        new[]{"Todos","Errores","Avisos","Sugerencias","","Error","Aviso","Sugerencia"},
+        new[]{"Alle","Fehler","Warnungen","Hinweise","","Fehler","Warnung","Hinweis"}
+    };
+    public static string Level(int n) { return Labels[locale][n]; }
+    public static string Describe(string code,string message) {
+        if(locale==1) return message;
+        switch(code) {
+            case "USE001":return T("Статичних посилань не виявлено. Перед видаленням перевірте динамічне завантаження.",message,"No hay referencias estáticas. Comprueba la carga dinámica antes de borrar el archivo.","Keine statischen Verweise gefunden. Vor dem Löschen dynamische Ladevorgänge prüfen.");
+            case "TEX001":return message.Replace(" exceeds ",T(" перевищує "," exceeds "," supera el límite de "," überschreitet den Grenzwert von "));
+            case "TEX002":return T("Не вдалося прочитати розміри зображення",message,"No se pueden leer las dimensiones de la imagen","Bildabmessungen konnten nicht gelesen werden");
+            case "SCN002":return T("Вузол без назви",message,"Nodo sin nombre","Knoten ohne Namen");
+            case "SCN005":return T("Відсутній кореневий вузол сцени",message,"Falta el nodo raíz de la escena","Wurzelknoten der Szene fehlt");
+        }
+        string prefix,translation;
+        switch(code){
+            case "SCN001":prefix="Duplicate node path";translation=T("Повторний шлях вузла",prefix,"Ruta de nodo duplicada","Doppelter Knotenpfad");break;
+            case "SCN003":prefix="Duplicate";translation=T("Повторний ідентифікатор",prefix,"Identificador duplicado","Doppelte Kennung");break;
+            case "SCN004":prefix="Undeclared";translation=T("Не оголошено",prefix,"Referencia sin declarar","Nicht deklariert");break;
+            default:prefix="Unresolved path";translation=T("Не знайдено шлях",prefix,"Ruta no encontrada","Pfad nicht gefunden");break;
+        }
+        return message.StartsWith(prefix,StringComparison.Ordinal)?translation+message.Substring(prefix.Length):message;
     }
     Window win;
     Report data;
@@ -104,7 +150,7 @@ public class Doctor {
         results=Get<ListBox>("Results");
         Btn("Browse").Click+=delegate {
             using (var dlg=new Forms.FolderBrowserDialog()) {
-                dlg.Description=T("Виберіть папку з project.godot","Select the folder containing project.godot");
+                dlg.Description=T("Виберіть папку з project.godot","Select the folder containing project.godot","Seleccione la carpeta que contiene project.godot","Ordner mit project.godot auswählen");
                 dlg.ShowNewFolderButton=false;
                 if (Directory.Exists(folder.Text)) dlg.SelectedPath=folder.Text;
                 if (dlg.ShowDialog()==Forms.DialogResult.OK) folder.Text=dlg.SelectedPath;
@@ -120,7 +166,7 @@ public class Doctor {
         size.TextChanged+=delegate { Reset(); };
         Get<CheckBox>("Unused").Click+=delegate { Reset(); };
         Btn("Run").Click+=async delegate { await Run(); };
-        Btn("Lang").Click+=delegate { Uk=!Uk; Translate(); };
+        Btn("Lang").Click+=delegate { ChooseLanguage(); };
         Btn("Html").Click+=delegate { Save("html",html); };
         Btn("Json").Click+=delegate { Save("json",json); };
         Btn("Copy").Click+=delegate {
@@ -138,16 +184,17 @@ public class Doctor {
         Translate();
     }
     void Translate() {
-        Btn("Lang").Content=Uk?"EN   English":"UA   Українська";
-        Btn("Browse").Content=T("Вибрати папку","Choose folder");
-        Btn("Copy").Content=T("Копіювати запис","Copy finding");
-        Label("Heading",T("Діагностика проєкту","Project diagnostics"));
-        Label("ProjectLabel",T("Папка проєкту","Project folder"));
-        Label("Hint",T("Або перетягніть папку чи project.godot у вікно.","Or drop a folder or project.godot here."));
-        Label("SizeLabel",T("Макс. сторона текстури","Max texture side"));
-        Label("UnusedText",T("Шукати ресурси без статичних посилань","Include assets without static references"));
-        Label("SearchHint",T("Пошук за файлом, кодом або описом","Search files, codes or messages"));
+        Btn("Lang").Content=Codes[locale].ToUpperInvariant()+"    "+Languages[locale]+"     ▴";
+        Btn("Browse").Content=T("Вибрати папку","Choose folder","Elegir carpeta","Ordner auswählen");
+        Btn("Copy").Content=T("Копіювати запис","Copy finding","Copiar resultado","Eintrag kopieren");
+        Label("Heading",T("Діагностика проєкту","Project diagnostics","Diagnóstico del proyecto","Projektdiagnose"));
+        Label("ProjectLabel",T("Папка проєкту","Project folder","Carpeta del proyecto","Projektordner"));
+        Label("Hint",T("Або перетягніть папку чи project.godot у вікно.","Or drop a folder or project.godot here.","O arrastra aquí una carpeta o el archivo project.godot.","Oder Ordner bzw. project.godot hierher ziehen."));
+        Label("SizeLabel",T("Макс. сторона текстури","Max texture side","Lado máximo de textura","Maximale Texturkante"));
+        Label("UnusedText",T("Шукати ресурси без статичних посилань","Include assets without static references","Incluir recursos sin referencias estáticas","Ressourcen ohne statische Verweise anzeigen"));
+        Label("SearchHint",T("Пошук за файлом, кодом або описом","Search files, codes or messages","Buscar por archivo, código o mensaje","Nach Datei, Code oder Meldung suchen"));
         Refresh();
+        results.Items.Refresh();
     }
     void Reset() {
         data=null; filter=0; search.Clear(); Refresh();
@@ -156,7 +203,7 @@ public class Doctor {
         var progress=Get<ProgressBar>("Progress");
         progress.Visibility=busy?Visibility.Visible:Visibility.Collapsed;
         progress.IsIndeterminate=busy && Motion;
-        Btn("Run").Content=busy?T("Перевіряю…","Scanning…"):T("▶    Запустити перевірку","▶    Run scan");
+        Btn("Run").Content=busy?T("Перевіряю…","Scanning…","Analizando…","Prüfung läuft…"):T("▶    Запустити перевірку","▶    Run scan","▶    Iniciar análisis","▶    Prüfung starten");
         Get<StackPanel>("Options").IsEnabled=!busy;
         Btn("Json").IsEnabled=Btn("Html").IsEnabled=data!=null;
         var cards=Get<Panel>("Cards"); cards.Children.Clear();
@@ -192,13 +239,13 @@ public class Doctor {
         results.ItemsSource=rows;
         Get<StackPanel>("Empty").Visibility=rows.Length==0?Visibility.Visible:Visibility.Collapsed;
         bool clean=data!=null && data.issues.Length==0;
-        Label("EmptyTitle",busy?T("Триває перевірка…","Scanning…"):data==null?T("Виберіть проєкт Godot","Choose a Godot project"):
-            clean?T("Проблем не виявлено","No findings"):T("Збігів немає","No matching findings"));
-        Label("EmptyBody",busy?T("Читаю файли проєкту.","Reading project files."):data==null?
-            T("Вкажіть папку з project.godot та запустіть перевірку.","Select the folder containing project.godot and run a scan."):
-            clean?T("За вибраними перевірками зауважень немає.","The selected checks passed."):T("Змініть фільтр або пошуковий запит.","Try another filter or search term."));
-        Label("Status",data==null?T("Локальна перевірка  ·  Лише читання","Local scan  ·  Read only"):
-            Path.GetFileName(project)+"   /   "+data.files.ToString("N0")+T(" файлів   /   показано "," files   /   showing ")+rows.Length);
+        Label("EmptyTitle",busy?T("Триває перевірка…","Scanning…","Analizando…","Prüfung läuft…"):data==null?T("Виберіть проєкт Godot","Choose a Godot project","Elige un proyecto de Godot","Godot-Projekt auswählen"):
+            clean?T("Проблем не виявлено","No findings","Sin incidencias","Keine Probleme gefunden"):T("Збігів немає","No matching findings","Sin coincidencias","Keine Treffer"));
+        Label("EmptyBody",busy?T("Читаю файли проєкту.","Reading project files.","Leyendo archivos del proyecto.","Projektdateien werden gelesen."):data==null?
+            T("Вкажіть папку з project.godot та запустіть перевірку.","Select the folder containing project.godot and run a scan.","Elige la carpeta que contiene project.godot e inicia el análisis.","Ordner mit project.godot auswählen und Prüfung starten."):
+            clean?T("За вибраними перевірками зауважень немає.","The selected checks passed.","Las comprobaciones seleccionadas no detectaron problemas.","Bei den ausgewählten Prüfungen wurden keine Probleme gefunden."):T("Змініть фільтр або пошуковий запит.","Try another filter or search term.","Cambia el filtro o la búsqueda.","Filter oder Suchbegriff ändern."));
+        Label("Status",data==null?T("Локальна перевірка  ·  Лише читання","Local scan  ·  Read only","Análisis local  ·  Solo lectura","Lokale Prüfung  ·  Nur Lesezugriff"):
+            Path.GetFileName(project)+"   /   "+data.files.ToString("N0")+T(" файлів   /   показано "," files   /   showing "," archivos   /   visibles: "," Dateien   /   angezeigt: ")+rows.Length);
     }
     static string Normalize(string path) {
         path=path.Trim().Trim('"');
@@ -212,9 +259,9 @@ public class Doctor {
         try {
             string path=Normalize(folder.Text);
             if (path=="" || !File.Exists(Path.Combine(path,"project.godot")))
-                throw new Exception(T("У цій папці немає project.godot.","This folder has no project.godot."));
+                throw new Exception(T("У цій папці немає project.godot.","This folder has no project.godot.","Esta carpeta no contiene project.godot.","Dieser Ordner enthält keine project.godot."));
             int max;
-            if (!int.TryParse(size.Text,out max)||max<1) throw new Exception(T("Вкажіть додатне ціле число.","Enter a positive integer."));
+            if (!int.TryParse(size.Text,out max)||max<1) throw new Exception(T("Вкажіть додатне ціле число.","Enter a positive integer.","Introduce un número entero positivo.","Eine positive ganze Zahl eingeben."));
             bool unused=Get<CheckBox>("Unused").IsChecked==true;
             project=Path.GetFullPath(path).TrimEnd('\\','/');
             if(project.EndsWith(":")) project+="\\.";
@@ -243,7 +290,7 @@ public class Doctor {
         var dlg=new Microsoft.Win32.SaveFileDialog{FileName="godot-report."+ext,Filter=ext.ToUpper()+"|*."+ext};
         if(dlg.ShowDialog(win)==true) {
             try { File.Copy(path,dlg.FileName,false); }
-            catch(IOException ex) { MessageBox.Show(win,T("Оберіть нове ім’я файлу. ","Choose a new filename. ")+ex.Message); }
+            catch(IOException ex) { MessageBox.Show(win,T("Оберіть нове ім’я файлу. ","Choose a new filename. ","Elige otro nombre de archivo. ","Einen neuen Dateinamen wählen. ")+ex.Message); }
         }
     }
     void Clean() {
@@ -269,8 +316,8 @@ public class Doctor {
     }
 #if SMOKE
     void Test(string[] args) {
-        Uk=true; Translate();
-        if(args.Length>2) {
+        locale=args.Length>2?Array.IndexOf(Codes,args[2]):0; if(locale<0) locale=0; Translate();
+        if(args.Length>3) {
             Render(args[1]);
             AnimateBot();
             if (Motion) {
@@ -298,6 +345,14 @@ public class Doctor {
         filter=1; Refresh();
         if(results.Items.Count!=data.errors) throw new Exception("Filter failed");
         filter=0; Refresh();
+        int selectedLocale=locale;
+        for(int lang=0;lang<4;lang++){
+            locale=lang; Translate();
+            if(results.Items.Count!=data.issues.Length || Btn("Lang").Content.ToString().IndexOf(Languages[lang],StringComparison.Ordinal)<0)
+                throw new Exception("Language switching failed");
+        }
+        locale=selectedLocale; Translate();
+        Console.WriteLine("UI {0}: {1} / {2}",Codes[locale],Get<TextBlock>("Heading").Text,Btn("Run").Content);
         Render(args[1]);
     }
     void Render(string path) {

@@ -4,7 +4,7 @@ Check a Godot 4 project for broken resource paths, malformed scene references an
 
 ## Windows quick start
 
-Extract the [Windows x64 ZIP](https://github.com/armunkaarmu-cmyk/godot-doctor/releases/latest) and open **GodotDoctor.exe**. Keep **godot-doctor.exe** next to it. Choose a project folder or drop its project.godot into the window. Set the texture limit and click **Run scan**. Select a severity card to filter, search by path or message, and export the complete report with HTML or JSON. The language switch toggles Ukrainian and English.
+Extract the [Windows x64 ZIP](https://github.com/armunkaarmu-cmyk/godot-doctor/releases/latest) and open **GodotDoctor.exe**. Keep **godot-doctor.exe** next to it. Choose a project folder or drop its project.godot into the window. Set the texture limit and click **Run scan**. Select a severity card to filter, search by path or message, and export the complete report with HTML or JSON. The bottom-left menu switches between Ukrainian, English, Spanish and German without a new scan. The app saves your choice in %LOCALAPPDATA%\GodotDoctor\language.txt.
 
 ![Desktop diagnostics on a synthetic example](desktop/preview.png)
 

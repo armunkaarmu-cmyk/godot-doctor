@@ -1,3 +1,9 @@
+# Godot Doctor 0.2.1
+
+Choose Ukrainian, English, Spanish or German from the bottom-left menu in GodotDoctor.exe. Change languages without rescanning. The desktop app remembers your selection locally. Exported reports and the CLI remain in English.
+
+Extract the Windows x64 ZIP and keep both executables together. Launch GodotDoctor.exe for the visual interface.
+
 # Godot Doctor 0.2.0
 
 Windows desktop edition
