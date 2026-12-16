@@ -300,6 +300,11 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
                     uids.insert(value.to_string());
                     continue;
                 }
+                // Do not reinterpret host-specific absolute paths or string
+                // escapes as project-relative paths on a different OS.
+                if value.contains('\\') || value.as_bytes().get(1) == Some(&b':') {
+                    continue;
+                }
                 let path = if let Some(v) = value.strip_prefix("res://") {
                     v.to_string()
                 } else if direct
@@ -320,7 +325,10 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
                     match part {
                         "" | "." => (),
                         ".." => {
-                            parts.pop();
+                            if parts.pop().is_none() {
+                                // A path above the project root is not a res:// file.
+                                break;
+                            }
                         }
                         _ => parts.push(part),
                     }

@@ -16,20 +16,43 @@ func _init() -> void:
 	uid.compile("\\suid=\"uid://[^\"]+\"")
 	frame.compile("^func\\s+_(physics_)?process\\s*\\(")
 
+# Normalize only project-relative paths. Skip host-specific paths and do not
+# follow a link out of the project just to test whether its target exists.
+func _local_path(source: String, target: String) -> String:
+	if target.contains("\\") or target.substr(1, 1) == ":":
+		return ""
+	if not target.begins_with("res://"):
+		if target.is_absolute_path() or target.contains("://") or not target.contains("."):
+			return ""
+		target = source.get_base_dir().path_join(target)
+	var parts: Array[String] = []
+	for part in target.trim_prefix("res://").split("/", false):
+		if part == "..":
+			if parts.is_empty():
+				return ""
+			parts.pop_back()
+		elif part != ".":
+			parts.append(part)
+	if parts.is_empty() or parts[0] == ".godot":
+		return ""
+	var directory := DirAccess.open("res://")
+	if directory == null:
+		return ""
+	for i in parts.size():
+		if directory.is_link(parts[i]):
+			return ""
+		if i + 1 < parts.size() and directory.change_dir(parts[i]) != OK:
+			break
+	return "res://" + "/".join(parts)
+
 func _check_path(path: String, line: int, target: String, kind: String, hot: bool, has_uid := false) -> Array:
 	var results := []
 	if target.is_empty() or target.contains("%") or target.contains("{") or target.contains("*"):
 		return results
 	if hot and kind == "load":
 		results.append([path, line, "PERF001", "", "info", false])
-	if target.contains("://") and not target.begins_with("res://"):
-		return results
-	if not target.begins_with("res://"):
-		if target.is_absolute_path() or not target.contains("."):
-			return results
-		target = path.get_base_dir().path_join(target)
-	target = target.simplify_path()
-	if target == "res://" or target.begins_with("res://.godot/") or FileAccess.file_exists(target):
+	target = _local_path(path, target)
+	if target.is_empty() or FileAccess.file_exists(target):
 		return results
 	var code := "RES001" if kind == "resource" else "GD001"
 	var level := "warning" if kind == "load" or has_uid else "error"

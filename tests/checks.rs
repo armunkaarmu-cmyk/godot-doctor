@@ -215,6 +215,11 @@ func _ready():
     )
     var h = load ("res://missing#1.png")
     var i = load("res://known.tres"); var j = preload("res://second.tres")
+    var k = preload("C:/outside.gd")
+    var l = preload("../outside.gd")
+    var m = load("res://../above.gd")
+    var n = preload("res://sub/../known.tres")
+    var o = preload("\\\\server\\public\\other.gd")
 "##,
     );
     p.put(
