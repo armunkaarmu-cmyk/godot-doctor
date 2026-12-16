@@ -284,12 +284,23 @@ fn editor_scanner_parity() {
     p.put("run.gd", include_str!("plugin.gd"));
     let out = Command::new(std::env::var_os("GODOT_BIN").expect("set GODOT_BIN"))
         .current_dir(&p.0)
-        .args(["--headless", "--path", ".", "--script", "run.gd"])
+        .args([
+            "--headless",
+            "--path",
+            ".",
+            "--quit-after",
+            "180",
+            "--script",
+            "run.gd",
+        ])
         .output()
         .unwrap();
     let log = String::from_utf8_lossy(&out.stdout);
+    let errors = String::from_utf8_lossy(&out.stderr);
     assert!(
-        out.status.success() && log.contains("GODOT_DOCTOR_PLUGIN_OK"),
+        out.status.success()
+            && log.contains("GODOT_DOCTOR_PLUGIN_OK")
+            && !errors.contains("ERROR:"),
         "{out:?}"
     );
 }
