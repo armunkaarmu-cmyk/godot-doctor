@@ -8,14 +8,14 @@
 </style></head><body>
 <header><b><img src="icon.png" width="34" height="34" alt="">Godot Doctor</b><nav><a href="#install">Install</a><a href="#feedback">Feedback</a><a href="https://github.com/armunkaarmu-cmyk/godot-doctor">GitHub ↗</a></nav></header>
 <main>
-<section class="hero"><div><small>GODOT 4  /  MIT  /  V0.3.0</small>
+<section class="hero"><div><small>GODOT 4  /  MIT  /  V0.4.0</small>
 <h1>Catch broken paths before you export.</h1>
 <p>Scan saved scenes and scripts from the Godot editor. Open a finding at its source, or use the desktop app to see which textures could cost the most memory.</p>
-<div class="actions"><a href="https://github.com/armunkaarmu-cmyk/godot-doctor/releases/download/v0.3.0/Godot-Doctor-Plugin-0.3.0.zip">Get editor plugin ↓</a><a href="https://github.com/armunkaarmu-cmyk/godot-doctor/releases/download/v0.3.0/Godot-Doctor-0.3.0-Windows-x64.zip">Windows x64 ↓</a></div>
+<div class="actions"><a href="https://github.com/armunkaarmu-cmyk/godot-doctor/releases/download/v0.4.0/Godot-Doctor-Plugin-0.4.0.zip">Get editor plugin ↓</a><a href="https://github.com/armunkaarmu-cmyk/godot-doctor/releases/download/v0.4.0/Godot-Doctor-0.4.0-Windows-x64.zip">Windows x64 ↓</a></div>
 <p>Runs locally. Your project files stay on your machine.</p></div>
 <img src="icon.png" alt="Godot Doctor robot"></section>
 <section id="install"><small>QUICK START</small><h2>Choose where to run your checks</h2>
-<div class="grid"><article><code>01 / Editor</code><h3>Inside Godot</h3><p>Extract the plugin ZIP at the project root. Enable Godot Doctor in Project Settings → Plugins. Select Scan project in the bottom panel. Tested on Godot 4.7.2.</p></article>
+<div class="grid"><article><code>01 / Editor</code><h3>Inside Godot</h3><p>Extract the plugin ZIP at the project root. Enable Godot Doctor in Project Settings → Plugins. Select Scan project, filter by severity and press Enter on a result to navigate. Choose English or Ukrainian. Tested on Godot 4.7.2. <a href="https://godotengine.org/asset-library/asset/5674">Asset Library ↗</a></p></article>
 <article><code>02 / Windows</code><h3>Desktop app</h3><p>Extract the entire ZIP, open GodotDoctor.exe and drop in your folder. Choose English, Ukrainian, German or Spanish. Export HTML or JSON reports in English.</p></article>
 <article><code>03 / Terminal</code><h3>Rust CLI</h3><p>Build with stable Rust on Linux, macOS or Windows. Run <code>godot-doctor . --strict</code> to fail a build on warnings or errors.</p><a href="https://github.com/armunkaarmu-cmyk/godot-doctor#install-from-source">Build instructions ↗</a></article></div>
 <figure><img src="demo.png" alt="Desktop report showing a missing scene, optional load and unreferenced asset"><figcaption>Windows desktop app with a synthetic test project. Dynamic references may be missed. Review hints before deleting files.</figcaption></figure></section>

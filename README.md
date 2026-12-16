@@ -6,7 +6,7 @@ Check a Godot 4 project for broken resource paths, malformed scene references an
 
 ## Godot editor plugin
 
-Extract the plugin ZIP at your project root. Enable **Godot Doctor** in Project Settings → Plugins, open its bottom panel and click **Scan project**. Double-click a finding to navigate. The standalone GDScript plugin checks literal paths and frame-loop loads in saved files. Tested in Godot 4.7.2. [Plugin guide](addons/godot_doctor/README.md).
+Extract the plugin ZIP at your project root. Enable **Godot Doctor** in Project Settings → Plugins, open its bottom panel and click **Scan project**. Search by path, message or rule code, filter by severity, and press Enter on a result to navigate. The panel supports English and Ukrainian. The standalone GDScript plugin checks literal paths and frame-loop loads in saved files. Tested in Godot 4.7.2. [Plugin guide](addons/godot_doctor/README.md).
 
 ## Windows quick start
 
@@ -45,7 +45,11 @@ Run `cargo run --locked -- examples/broken` from this checkout. The example deli
 | PERF001 | Review literal load calls in _process or _physics_process. A guarded load may already be cached. |
 | USE001 | Optional inventory of assets without a recognized static reference. Verify dynamic use manually. |
 
-The Rust scanner also recognizes a load or preload call with the opening parenthesis at the end of one line and a literal on the next. The JSON and HTML reports rank the ten largest readable texture sources. Estimated RGBA8 bytes equal width × height × 4, without mipmaps, compression or residency information. This is a comparison of potential base sizes. Actual GPU usage and frame time require profiling.
+Both scanners recognize literal `extends` paths and `load` / `preload` calls split after `(`. Blank lines and comments before the literal are allowed. A `uid://` reference alone is not a missing file path. A missing `ext_resource` fallback path with a UID is a warning, not proof of a broken link; confirm it in Godot. Literal `load` calls in frame callbacks can still be reviewed even if the UID resolves.
+
+**JSON for integrations.** `schema_version: 1` identifies the report format. The `rules` object is keyed by diagnostic code, with `title`, `category`, possible `severities`, and `opt_in` for an optional check. Existing numeric totals and `issues` entries are unchanged: use the individual issue’s `severity`, not a fixed severity per rule.
+
+The JSON and HTML reports rank the ten largest readable texture sources. Estimated RGBA8 bytes equal width × height × 4, without mipmaps, compression or residency information. This is a comparison of potential base sizes. Actual GPU usage and frame time require profiling.
 
 Checks are line-based. Binary scenes, complex expressions, generated paths, some escaped strings, UID-only links and native code can cause missed references or false positives. No syntax compilation or performance profiling is performed. Hidden directories, nested projects, symlinks, target, node_modules and folders with .gdignore are skipped. Never delete a file based solely on USE001.
 
@@ -62,4 +66,4 @@ Exit 0 means checks passed. Exit 1 indicates errors or warnings under `--strict`
 
 ## Development
 
-Run `cargo test --locked` to exercise generated fixtures. See [contributing](CONTRIBUTING.md) and [security](SECURITY.md). Planned work includes richer UID resolution and a parser for multiline GDScript expressions. MIT licensed.
+Run `cargo test --locked` to exercise generated fixtures. See [contributing](CONTRIBUTING.md) and [security](SECURITY.md). To compare the plugin and CLI on the same synthetic project, set `GODOT_BIN` to the absolute path of Godot 4.7 and run `cargo test --locked --test checks editor_scanner_parity -- --ignored`. MIT licensed.

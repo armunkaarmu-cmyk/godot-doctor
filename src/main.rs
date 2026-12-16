@@ -1,10 +1,10 @@
 mod scan;
 use std::{env, fs::OpenOptions, io::Write, path::PathBuf, process::ExitCode};
-const HELP:&str="Godot Doctor 0.3.0 | Read-only Godot 4 project checks
+const HELP: &str = concat!("Godot Doctor ", env!("CARGO_PKG_VERSION"), " | Read-only Godot 4 project checks
 Usage: godot-doctor [PROJECT] [--html FILE] [--json FILE] [--max-texture PX] [--strict] [--unused]
 PROJECT defaults to the current folder. Reports must use new filenames.
 --unused lists assets without static references. Default max texture side: 4096. --strict fails on warnings too.
-Exit codes: 0 passed, 1 findings, 2 usage or I/O error.";
+Exit codes: 0 passed, 1 findings, 2 usage or I/O error.");
 
 fn save(path: PathBuf, data: &str) -> std::io::Result<()> {
     OpenOptions::new()

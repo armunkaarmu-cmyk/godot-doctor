@@ -1,3 +1,12 @@
+# Godot Doctor 0.4.0
+
+- Find editor results by filename, rule or message, filter by severity and switch between English and Ukrainian without rescanning. Use Ctrl/Cmd+F, Enter, arrow keys and Esc within the bottom panel.
+- Check literal `extends` paths and split `load` / `preload` calls from both the editor and CLI. Missing external-resource paths with a UID are warnings; UID-only strings are not treated as filenames.
+- JSON reports now include `schema_version` and a catalog of all 11 rules. Existing issue fields and totals are unchanged.
+- A shared synthetic regression test checks the editor scanner against the Rust CLI and exercises the interactive results panel.
+
+Extract **Godot-Doctor-Plugin-0.4.0.zip** at the project root. For the Windows desktop app and CLI, extract **Godot-Doctor-0.4.0-Windows-x64.zip** and keep both executables together.
+
 # Godot Doctor 0.3.0
 
 - Install the independent GDScript plugin by extracting Godot-Doctor-Plugin-0.3.0.zip at the project root. Enable Godot Doctor in Project Settings → Plugins. The bottom panel checks static paths and frame-loop loads.

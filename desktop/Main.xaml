@@ -25,7 +25,7 @@
    <DockPanel.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0.7,1"><GradientStop Color="#1C2E49" Offset="0"/><GradientStop Color="#142139" Offset=".46"/><GradientStop Color="#131A2F" Offset="1"/></LinearGradientBrush></DockPanel.Background>
    <StackPanel DockPanel.Dock="Bottom" Margin="22,0,22,22">
     <Button Name="Lang" HorizontalAlignment="Left" Padding="10,6" Background="#202D46" Foreground="White" FontSize="12"/>
-    <TextBlock Margin="0,16,0,0" Foreground="#A4B9C9" Text="Godot 4    /    v0.3.0"/>
+    <TextBlock Margin="0,16,0,0" Foreground="#A4B9C9" Text="Godot 4    /    v0.4.0"/>
    </StackPanel>
    <StackPanel Margin="22,28,22,0" Name="Options">
     <StackPanel Orientation="Horizontal">
