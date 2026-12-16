@@ -1,5 +1,14 @@
 * text=auto
-*.rs text eol=lf
-*.html text eol=lf
-*.cmd text eol=crlf
-*.yml text eol=lf
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/.github export-ignore
+/docs export-ignore
+/desktop export-ignore
+/examples export-ignore
+/tests export-ignore
+/src export-ignore
+/*.md export-ignore
+/*.cmd export-ignore
+/*.yml export-ignore
+/Cargo.* export-ignore
+/LICENSE export-ignore
