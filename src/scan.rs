@@ -41,6 +41,24 @@ fn attr<'a>(line: &'a str, key: &str) -> Option<&'a str> {
         .map(|v| v.0)
 }
 
+// A compact, versioned lookup for report consumers. Keep severity on the
+// individual issue: GD001 and RES001 can be either errors or warnings.
+fn rules() -> Value {
+    json!({
+        "GD001":{"category":"script","title":"Unresolved GDScript path","severities":["error","warning"]},
+        "RES001":{"category":"resource","title":"Unresolved project or resource path","severities":["error","warning"]},
+        "SCN001":{"category":"scene","title":"Duplicate node path","severities":["error"]},
+        "SCN002":{"category":"scene","title":"Missing node name","severities":["error"]},
+        "SCN003":{"category":"scene","title":"Duplicate resource ID","severities":["error"]},
+        "SCN004":{"category":"scene","title":"Undeclared resource ID","severities":["error"]},
+        "SCN005":{"category":"scene","title":"Missing scene root","severities":["error"]},
+        "TEX001":{"category":"texture","title":"Texture exceeds side limit","severities":["warning"]},
+        "TEX002":{"category":"texture","title":"Unreadable texture dimensions","severities":["warning"]},
+        "PERF001":{"category":"performance","title":"Frame-loop resource load","severities":["info"]},
+        "USE001":{"category":"inventory","title":"Asset without a static reference","severities":["info"],"opt_in":"--unused"}
+    })
+}
+
 pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
     let mut files = BTreeSet::new();
     walk(root, root, &mut files)?;
@@ -371,7 +389,16 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
         .map(|(bytes, file)| json!({"file":file,"rgba8_bytes":bytes}))
         .collect();
     let count = |level: &str| issues.iter().filter(|i| i["severity"] == level).count();
-    Ok(
-        json!({"texture_count":textures.len(),"rgba8_bytes":rgba_bytes,"largest_textures":largest,"files":files.len(),"errors":count("error"),"warnings":count("warning"),"info":count("info"),"issues":issues}),
-    )
+    Ok(json!({
+        "schema_version": 1,
+        "rules": rules(),
+        "texture_count": textures.len(),
+        "rgba8_bytes": rgba_bytes,
+        "largest_textures": largest,
+        "files": files.len(),
+        "errors": count("error"),
+        "warnings": count("warning"),
+        "info": count("info"),
+        "issues": issues,
+    }))
 }

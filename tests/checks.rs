@@ -304,3 +304,26 @@ fn editor_scanner_parity() {
         "{out:?}"
     );
 }
+
+#[test]
+fn versioned_rule_metadata_preserves_issue_rows() {
+    let p = parity_project("metadata");
+    p.put("unreadable.png", "");
+    p.put("unreferenced.svg", "");
+    let report = p.run(&["--unused"], 1);
+    assert_eq!(report["schema_version"], 1);
+    let rules = report["rules"].as_object().unwrap();
+    assert_eq!(rules.len(), 11);
+    assert_eq!(rules["USE001"]["opt_in"], "--unused");
+    for row in report["issues"].as_array().unwrap() {
+        let meta = &rules[row["code"].as_str().unwrap()];
+        assert!(
+            meta["severities"]
+                .as_array()
+                .unwrap()
+                .contains(&row["severity"])
+        );
+        assert!(!meta["title"].as_str().unwrap().is_empty());
+        assert!(row["file"].is_string() && row["line"].is_u64() && row["message"].is_string());
+    }
+}
