@@ -60,6 +60,7 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
         issues.push(json!({"severity":level,"code":code,"file":path,"line":line,"message":message}))
     };
     let literal = Regex::new(r#""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[#;].*"#).unwrap();
+    let script_tokens = Regex::new(r#""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#.*"#).unwrap();
     let load = Regex::new(r#"(?:\b(?:preload|load)\s*\(\s*|^\s*extends\s+)$"#).unwrap();
     let ext_ref = Regex::new(r#"\b(ExtResource|SubResource)\(\s*"([^"]+)"\s*\)"#).unwrap();
     for file in &files {
@@ -132,25 +133,40 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
         let mut hot = false;
         let mut continued = None;
         let mut block = None;
-        for (index, raw) in text.lines().enumerate() {
+        let mut lines = text.lines().enumerate();
+        while let Some((index, raw)) = lines.next() {
             let n = index + 1;
             let line = raw.trim().trim_start_matches('\u{feff}');
-            if gd {
-                if let Some(delim) = block {
-                    if line.contains(delim) {
-                        block = None;
-                    }
-                    continue;
+            if let Some(delim) = block {
+                if line.contains(delim) {
+                    block = None;
                 }
-                if !line.starts_with('#')
+                continue;
+            }
+            let tokens = if gd { &script_tokens } else { &literal };
+            let line = if gd {
+                // A comment after the opening parenthesis is legal. Ignore
+                // only unquoted # characters so res:// paths can contain #.
+                let code = if line.contains('#') {
+                    tokens
+                        .find_iter(line)
+                        .find(|m| m.as_str().starts_with('#'))
+                        .map_or(line, |m| line[..m.start()].trim_end())
+                } else {
+                    line
+                };
+                if !code.is_empty()
                     && let Some(d) = ["\"\"\"", "'''"]
                         .into_iter()
-                        .find(|d| line.matches(d).count() % 2 == 1)
+                        .find(|d| code.matches(d).count() % 2 == 1)
                 {
                     block = Some(d);
                     continue;
                 }
-            }
+                code
+            } else {
+                line
+            };
             if scene && line.starts_with("[node ") {
                 if let Some(name) = attr(line, "name") {
                     let path = match attr(line, "parent") {
@@ -213,23 +229,19 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
             if gd && (line.is_empty() || line.starts_with('#')) {
                 continue;
             }
-            if gd && !raw.starts_with(char::is_whitespace) {
+            if gd && continued.is_none() && !raw.starts_with(char::is_whitespace) {
                 hot = frame_fn.is_match(line);
             }
             let previous = continued.take();
             if gd && load.is_match(line) && line.ends_with('(') {
                 continued = Some(line);
             }
-            for m in literal.find_iter(line) {
+            for m in tokens.find_iter(line) {
                 let s = m.as_str();
                 if s.starts_with(['#', ';']) {
                     break;
                 }
                 let value = s[1..s.len() - 1].trim_start_matches('*');
-                if value.starts_with("uid://") {
-                    uids.insert(value.to_string());
-                    continue;
-                }
                 let before = if m.start() == 0 {
                     previous.unwrap_or("")
                 } else {
@@ -240,7 +252,24 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
                     continue;
                 }
                 let direct = gd && load.is_match(before);
-                if direct && hot && runtime.is_match(before) {
+                let is_load = direct && runtime.is_match(before);
+                if direct && before.trim_end().ends_with('(') {
+                    // When the closing parenthesis is on a later line, a
+                    // following + or % turns this into a dynamic expression.
+                    let next = if rest.is_empty() {
+                        lines
+                            .clone()
+                            .map(|(_, r)| r.trim())
+                            .find(|r| !r.is_empty() && !r.starts_with('#'))
+                            .unwrap_or("")
+                    } else {
+                        rest
+                    };
+                    if !next.starts_with([')', ',']) {
+                        continue;
+                    }
+                }
+                if is_load && hot {
                     add(
                         "info",
                         "PERF001",
@@ -248,6 +277,10 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
                         n,
                         "Consider caching this frame-loop load".into(),
                     );
+                }
+                if value.starts_with("uid://") {
+                    uids.insert(value.to_string());
+                    continue;
                 }
                 let path = if let Some(v) = value.strip_prefix("res://") {
                     v.to_string()
@@ -289,10 +322,10 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
                 let resource = line.starts_with("[ext_resource ") && before.ends_with("path=");
                 if direct || main || resource {
                     let code = if gd { "GD001" } else { "RES001" };
-                    let level = if before.trim_end().ends_with("load(")
-                        && !before.trim_end().ends_with("preload(")
-                        || resource && attr(line, "uid").is_some()
-                    {
+                    let uid_fallback = resource
+                        && attr(line, "uid")
+                            .is_some_and(|uid| uid.starts_with("uid://") && uid.len() > 6);
+                    let level = if is_load || uid_fallback {
                         "warning"
                     } else {
                         "error"
@@ -302,7 +335,11 @@ pub fn scan(root: &Path, max: usize, unused: bool) -> io::Result<Value> {
                         code,
                         file,
                         n,
-                        format!("Unresolved path res://{target}"),
+                        if uid_fallback {
+                            format!("Unresolved path res://{target} (UID may still resolve)")
+                        } else {
+                            format!("Unresolved path res://{target}")
+                        },
                     );
                 }
             }

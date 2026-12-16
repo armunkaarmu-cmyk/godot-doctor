@@ -182,3 +182,114 @@ func _ready():
     assert_eq!(r["issues"][0]["code"], "PERF001");
     assert_eq!(r["issues"][1]["line"], 7);
 }
+
+fn parity_project(name: &str) -> Project {
+    let p = Project::new(name);
+    p.put("music.ogg", "");
+    p.put("music.ogg.import", "[remap]\nuid=\"uid://music\"");
+    p.put("known.tres", "[gd_resource type=\"Resource\" format=3]");
+    p.put(
+        "actor.gd",
+        r##"extends "base.gd"
+func _process(_delta):
+    var a = load ( # check on the literal line
+        # comments can split a legal call
+        'res://missing.tres'
+    )
+    var b = preload(
+        "res://known.tres"
+    )
+    var c = load("uid://music")
+    var d = load(
+        "res://generated/"
+        + suffix
+    )
+    var e = "load('res://ignore.txt')"
+    # preload("res://comment.tres")
+    var f = load(
+        "uid://only"
+    )
+func _ready():
+    var g = preload(
+        'relative.tscn'
+    )
+    var h = load ("res://missing#1.png")
+    var i = load("res://known.tres"); var j = preload("res://second.tres")
+"##,
+    );
+    p.put(
+        "probe.tscn",
+        r#"[gd_scene format=3]
+[ext_resource type="Texture2D" uid="uid://known" path="res://moved.png" id="1"]
+[ext_resource type="Resource" path="res://absent.tres" id="2"]
+[ext_resource type="Resource" uid="uid://only" id="3"]
+[node name="Probe" type="Node"]"#,
+    );
+    p
+}
+
+#[test]
+fn script_and_scene_paths() {
+    let p = parity_project("paths");
+    let r = p.run(&["--unused"], 1);
+    let rows: Vec<_> = r["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| {
+            (
+                i["line"].as_u64().unwrap(),
+                i["code"].as_str().unwrap(),
+                i["severity"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        vec![
+            (1, "GD001", "error"),
+            (5, "PERF001", "info"),
+            (5, "GD001", "warning"),
+            (10, "PERF001", "info"),
+            (18, "PERF001", "info"),
+            (22, "GD001", "error"),
+            (24, "GD001", "warning"),
+            (25, "GD001", "error"),
+            (2, "RES001", "warning"),
+            (3, "RES001", "error"),
+        ]
+    );
+    assert!(
+        r["issues"][8]["message"]
+            .as_str()
+            .unwrap()
+            .contains("UID may still resolve")
+    );
+}
+
+// Replay the identical fixture with Godot, comparing rows rather than log text.
+#[test]
+#[ignore = "set GODOT_BIN to an absolute path to Godot 4.7 and run --ignored"]
+fn editor_scanner_parity() {
+    let p = parity_project("plugin");
+    p.run(&["--unused"], 1);
+    let dest = p.0.join("addons/godot_doctor");
+    fs::create_dir_all(&dest).unwrap();
+    for entry in fs::read_dir("addons/godot_doctor").unwrap() {
+        let entry = entry.unwrap();
+        if entry.file_type().unwrap().is_file() {
+            fs::copy(entry.path(), dest.join(entry.file_name())).unwrap();
+        }
+    }
+    p.put("run.gd", include_str!("plugin.gd"));
+    let out = Command::new(std::env::var_os("GODOT_BIN").expect("set GODOT_BIN"))
+        .current_dir(&p.0)
+        .args(["--headless", "--path", ".", "--script", "run.gd"])
+        .output()
+        .unwrap();
+    let log = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success() && log.contains("GODOT_DOCTOR_PLUGIN_OK"),
+        "{out:?}"
+    );
+}

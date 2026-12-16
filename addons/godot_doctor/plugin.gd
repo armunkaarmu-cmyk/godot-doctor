@@ -72,7 +72,14 @@ func _process(_delta: float) -> void:
 			continue
 		scanned += 1
 		for item in inspector.inspect(path):
-			var index := rows.add_item("%s    %s:%d    %s" % [item[2], path, item[1], item[3]])
+			var detail := "Check path: " + str(item[3])
+			if item[2] == "IO":
+				detail = "Cannot read file"
+			elif item[2] == "PERF001":
+				detail = "Consider caching this frame-loop load"
+			elif item[5]:
+				detail += " (UID may still resolve)"
+			var index := rows.add_item("%s    %s:%d    %s" % [item[2], path, item[1], detail])
 			rows.set_item_metadata(index, item)
 	status.text = "%d files   ·   %d findings" % [scanned, rows.item_count]
 	if pending.is_empty():
